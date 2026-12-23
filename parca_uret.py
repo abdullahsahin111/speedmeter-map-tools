@@ -23,6 +23,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import unicodedata
 import zipfile
 from collections import defaultdict
 from pathlib import Path
@@ -190,22 +191,31 @@ def schema(work: Path) -> Path:
     return out
 
 
-def places(pbf: Path) -> dict[tuple[int, int], str]:
+# Bölge dosyası sınırın ötesinden de yerleşim taşır. Bu ülkelerde kare, kendi yazısındaki yerleşimle anılır.
+SCRIPT = {"TR": "LATIN"}
+
+
+def places(pbf: Path, country: str = "") -> dict[tuple[int, int], str]:
     """Her hücrenin en büyük yerleşimi (haritadaki etiket)."""
     import osmium
 
-    rank = {"city": 3, "town": 2, "village": 1}
-    best: dict[tuple[int, int], tuple[int, int, str]] = {}
+    want = SCRIPT.get(country, "")
+    rank = {"city": 4, "town": 3, "village": 2} | ({"hamlet": 1} if want else {})
+    best: dict[tuple[int, int], tuple[int, int, int, str]] = {}
     for o in osmium.FileProcessor(str(pbf), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("place")):
         r, name = rank.get(o.tags.get("place")), o.tags.get("name")
         if not r or not name:
             continue
         pop = "".join(ch for ch in o.tags.get("population", "") if ch.isdigit())
-        v = (r, int(pop[:9] or 0), name[:60])
+        own = 2 if all(unicodedata.name(ch, "?").startswith(want) for ch in name if ch.isalpha()) else 0
+        local = o.tags.get("name:" + country.lower()) if want else None
+        if not own and local:
+            own, name = 1, local
+        v = (own, r, int(pop[:9] or 0), name[:60])
         c = (math.floor(o.location.lon), math.floor(o.location.lat))
-        if c not in best or v[:2] > best[c][:2]:
+        if c not in best or v[:3] > best[c][:3]:
             best[c] = v
-    return {k: v[2] for k, v in best.items()}
+    return {k: v[3] for k, v in best.items()}
 
 
 def build_roads(pbf: Path, work: Path, jobs: int) -> Path:
@@ -327,7 +337,7 @@ def main() -> None:
 
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    names = places(a.pbf)
+    names = places(a.pbf, g.get("country", ""))
     listing, search, grid = adlar.build(a.pbf)
     with pm.open("rb") as src:
         rows, data = entries(src)
