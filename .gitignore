@@ -1,0 +1,6 @@
+__pycache__/
+work/
+*.jar
+*.pem
+*.xml
+*.pbf

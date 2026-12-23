@@ -1,0 +1,178 @@
+# Rota ekranının harita şeması (Planetiler özel şeması). Sürüm değişirse uygulamadaki
+# assets/rota/style.json ve paket_hazirla.py içindeki SCHEMA da güncellenmelidir.
+schema_name: iyiCode Rota
+schema_description: Çevrimdışı rota ekranı için sokak haritası
+attribution: '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>'
+version: "1"
+args:
+  osm_path: data/kesit.osm.pbf
+  sea_path: data/deniz.geojson
+sources:
+  osm:
+    type: osm
+    local_path: '${ args.osm_path }'
+  sea:
+    type: geojson
+    local_path: '${ args.sea_path }'
+tag_mappings:
+  layer: integer
+layers:
+  - id: water
+    features:
+      - source: sea
+        geometry: polygon
+        min_zoom: 0
+        include_when:
+          kind: sea
+        attributes:
+          - key: kind
+            value: sea
+      - source: osm
+        geometry: polygon
+        min_zoom: 6
+        include_when:
+          natural: water
+          waterway: [riverbank, dock]
+          landuse: [reservoir, basin]
+        attributes:
+          - key: kind
+            value: water
+          - key: name
+            tag_value: name
+            min_zoom: 12
+  - id: waterway
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 9
+        include_when:
+          waterway: [river, canal, stream]
+        exclude_when:
+          tunnel: [culvert, "yes"]
+        attributes:
+          - key: kind
+            tag_value: waterway
+          - key: name
+            tag_value: name
+  - id: landuse
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 9
+        include_when:
+          leisure: [park, garden, pitch, golf_course, nature_reserve, playground]
+          landuse: [forest, grass, meadow, cemetery, recreation_ground, village_green, farmland, orchard, vineyard]
+          natural: [wood, scrub, grassland, heath, beach, sand]
+        attributes:
+          - key: kind
+            type: match_value
+      - source: osm
+        geometry: polygon
+        min_zoom: 9
+        include_when:
+          landuse: [residential, commercial, retail, industrial, military, railway]
+          amenity: [school, university, hospital, parking]
+          aeroway: [aerodrome, apron]
+        attributes:
+          - key: kind
+            type: match_value
+  - id: building
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 14
+        include_when:
+          building: __any__
+        exclude_when:
+          building: ["no"]
+    tile_post_process:
+      merge_polygons:
+        min_area: 1
+  - id: road
+    features:
+      - source: osm
+        geometry: line
+        min_zoom:
+          default_value: 13
+          overrides:
+            5: { highway: [motorway, trunk] }
+            7: { highway: [primary, motorway_link, trunk_link] }
+            9: { highway: [secondary, primary_link] }
+            10: { highway: [tertiary, secondary_link, tertiary_link] }
+            12: { highway: [residential, unclassified, living_street] }
+        include_when:
+          highway: [motorway, trunk, primary, secondary, tertiary, motorway_link, trunk_link, primary_link,
+                    secondary_link, tertiary_link, residential, unclassified, living_street, service, pedestrian,
+                    footway, path, cycleway, steps, track]
+        exclude_when:
+          area: ["yes"]
+        attributes:
+          - key: class
+            tag_value: highway
+          - key: name
+            tag_value: name
+            min_zoom: 10
+          - key: ref
+            tag_value: ref
+            min_zoom: 8
+          - key: tunnel
+            tag_value: tunnel
+            type: boolean
+          - key: bridge
+            tag_value: bridge
+            type: boolean
+    tile_post_process:
+      merge_line_strings:
+        min_length: 1
+        tolerance: 0.2
+        buffer: 6
+  - id: rail
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 11
+        include_when:
+          railway: [rail, light_rail, tram, subway]
+        attributes:
+          - key: class
+            tag_value: railway
+          - key: tunnel
+            tag_value: tunnel
+            type: boolean
+  - id: place
+    features:
+      - source: osm
+        geometry: point
+        min_zoom:
+          default_value: 13
+          overrides:
+            3: { place: city }
+            7: { place: town }
+            10: { place: [village, suburb] }
+            12: { place: [neighbourhood, quarter, island, islet] }
+        include_when:
+          place: [city, town, village, suburb, neighbourhood, quarter, hamlet, island, islet]
+        attributes:
+          - key: class
+            tag_value: place
+          - key: name
+            tag_value: name
+  - id: poi
+    features:
+      - source: osm
+        geometry: innermost_point
+        min_zoom: 14
+        include_when:
+          __all__:
+            - name: __any__
+            - __any__:
+                amenity: [hospital, fuel, university, ferry_terminal, police]
+                railway: [station]
+                tourism: [museum, attraction]
+                leisure: [stadium]
+                natural: [peak]
+        attributes:
+          - key: name
+            tag_value: name
+          - key: kind
+            type: match_value

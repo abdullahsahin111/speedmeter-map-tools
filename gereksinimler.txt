@@ -1,0 +1,5 @@
+# valhalla-mobile 0.6.6 motoru Valhalla 3.9.2'dir. Yol ağını üreten sürüm motordan YENİ olmamalı.
+pyvalhalla==3.9.1
+osmium==4.4.0
+shapely==2.2.0
+cryptography==46.0.3

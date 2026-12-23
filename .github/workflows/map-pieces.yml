@@ -1,0 +1,61 @@
+# GitHub Actions: haritaları GitHub'ın Linux sunucusunda üretip R2'ye koyar. Bu klasördeki betikler deponun kökünde olmalıdır.
+# Yalnızca elle başlatılır. Gerekli gizli değerler: R2_ACCOUNT, R2_KEY_ID, R2_SECRET (yalnızca speedmetermap, Object Read & Write).
+# Katalog imza anahtarı burada YOKTUR; imza yalnızca geliştiricinin bilgisayarında atılır.
+name: map-pieces
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Geofabrik region id (turkey, us/texas) or a section (avrupa, abd, asya)
+        required: true
+        default: turkey
+permissions:
+  contents: read
+concurrency: map-pieces
+env:
+  PLANETILER: https://github.com/onthegomap/planetiler/releases/download/v0.11.2/planetiler.jar
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      regions: ${{ steps.pick.outputs.regions }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          REGION: ${{ inputs.region }}
+        run: |
+          case "$REGION" in
+            turkiye|avrupa|abd|asya) echo "regions=$(python3 sirali_uret.py --cikti "$RUNNER_TEMP/m" --liste "$REGION")" >> "$GITHUB_OUTPUT" ;;
+            *) echo "regions=$(python3 -c 'import json,os;print(json.dumps([os.environ["REGION"]]))')" >> "$GITHUB_OUTPUT" ;;
+          esac
+  build:
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        region: ${{ fromJson(needs.list.outputs.regions) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - run: pip install --only-binary :all: -r gereksinimler.txt
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup && df -h /
+      - name: Download tools
+        run: |
+          mkdir -p work/kaynak
+          curl -fsSL --retry 5 -o planetiler.jar "$PLANETILER"
+          curl -fsSL --retry 5 -o work/kaynak/water-polygons-split-4326.zip https://osmdata.openstreetmap.de/download/water-polygons-split-4326.zip
+      - name: Build and upload
+        env:
+          REGION: ${{ matrix.region }}
+          R2_HESAP: ${{ secrets.R2_ACCOUNT }}
+          R2_KIMLIK: ${{ secrets.R2_KEY_ID }}
+          R2_GIZLI: ${{ secrets.R2_SECRET }}
+        run: python -u sirali_uret.py --cikti work --planetiler planetiler.jar --hiz 30M --imzasiz --bolge "$REGION"

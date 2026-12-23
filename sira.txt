@@ -1,0 +1,15 @@
+# Üretim sırası: bölüm başlığı ve Geofabrik bölge kimlikleri. Bölüm içinde küçükten büyüğe işlenir; "!" ile başlayan öne alınır.
+# Her satır ayrı bir yol ağıdır: rota iki bölgenin sınırından geçmez.
+[turkiye]
+turkey
+[avrupa]
+!britain-and-ireland
+albania andorra austria azores belarus belgium bosnia-herzegovina bulgaria croatia cyprus czech-republic denmark estonia faroe-islands
+finland france georgia germany greece guernsey-jersey hungary iceland italy kosovo latvia liechtenstein lithuania luxembourg macedonia
+malta moldova monaco montenegro netherlands norway poland portugal romania serbia slovakia slovenia spain sweden switzerland ukraine
+[abd]
+us/*
+[asya]
+afghanistan armenia azerbaijan bangladesh bhutan cambodia china east-timor gcc-states india indonesia iran iraq israel-and-palestine japan
+jordan kazakhstan kyrgyzstan laos lebanon malaysia-singapore-brunei maldives mongolia myanmar nepal north-korea pakistan philippines
+south-korea sri-lanka syria taiwan tajikistan thailand turkmenistan uzbekistan vietnam yemen
