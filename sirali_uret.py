@@ -52,11 +52,23 @@ def free_ram() -> int:
     return s.free
 
 
+def fetch(url: str) -> bytes:
+    """Küçük dosyayı indirir; anlık ağ kopmasında aralıklı olarak yeniden dener."""
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=60) as r:
+                return r.read()
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(15 * (attempt + 1))
+    raise AssertionError
+
+
 def region_index(home: Path) -> dict[str, dict]:
     f = home / "geofabrik.json"
     if not f.exists() or time.time() - f.stat().st_mtime > 7 * 86400:
-        with urllib.request.urlopen(urllib.request.Request(INDEX, headers=AGENT), timeout=60) as r:
-            f.write_bytes(r.read())
+        f.write_bytes(fetch(INDEX))
     return {x["properties"]["id"]: x["properties"] for x in json.loads(f.read_text(encoding="utf-8"))["features"]}
 
 
@@ -112,9 +124,8 @@ def group_file(home: Path, rid: str, p: dict) -> Path:
 def download(url: str, to: Path, rate: str) -> None:
     """Yarım dosyayı sürdürür; bitince Geofabrik'in MD5 özetiyle karşılaştırır."""
     part = to.with_suffix(".part")
-    subprocess.run(["curl", "-fsSL", "--retry", "5", "--retry-delay", "10", "--limit-rate", rate, "-C", "-", "-o", str(part), url], check=True)
-    with urllib.request.urlopen(urllib.request.Request(url + ".md5", headers=AGENT), timeout=30) as r:
-        want = r.read().split()[0].decode()
+    subprocess.run(["curl", "-fsSL", "--retry", "5", "--retry-connrefused", "--retry-all-errors", "--retry-delay", "10", "--limit-rate", rate, "-C", "-", "-o", str(part), url], check=True)
+    want = fetch(url + ".md5").split()[0].decode()
     with part.open("rb") as f:
         got = hashlib.file_digest(f, "md5").hexdigest()
     if got != want:
