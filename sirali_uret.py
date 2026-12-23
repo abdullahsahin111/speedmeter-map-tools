@@ -10,11 +10,12 @@ yoksa yalnızca üretir, yüklemez ve üretilen parçaları silmez.
   --bolge us/texas : sıraya bakmadan yalnızca bu bölge
   --imzasiz : kataloğa dokunmadan yalnızca parçaları yükler. İmza anahtarı olmayan üretim sunucusu içindir; katalog
               sonra anahtarın bulunduğu bilgisayarda group.json dosyalarından imzalanır.
-  --liste avrupa : bölümün bölgelerini JSON olarak yazar
+  --liste avrupa : bölümün bölgelerini JSON olarak yazar; --eksik ile son 8 günde R2'ye yüklenmiş olanlar atlanır
 """
 from __future__ import annotations
 
 import argparse
+import concurrent.futures as cf
 import ctypes
 import hashlib
 import json
@@ -28,6 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 INDEX = "https://download.geofabrik.de/index-v1.json"
+PUBLIC = "https://map.iyicode.com/v2"
 # Ölçü: Türkiye'de ara dosyalar kaynağın 6 katını geçti
 DISK_FACTOR = 8
 DISK_KEEP = 8_000_000_000
@@ -63,6 +65,19 @@ def fetch(url: str) -> bytes:
                 raise
             time.sleep(15 * (attempt + 1))
     raise AssertionError
+
+
+def published(rid: str) -> bool:
+    """Bölge son günlerde yüklenmiş mi. group.json en son konduğu için varlığı yüklemenin bittiğini gösterir."""
+    for back in range(8):
+        day = time.strftime("%Y%m%d", time.gmtime(time.time() - back * 86400))
+        url = f"{PUBLIC}/{rid.replace('/', '-')}/{day}/group.json"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers=AGENT), timeout=30):
+                return True
+        except OSError:
+            continue    # 404 ya da ulaşılamadı: yok sayılır, en kötü yeniden üretilir
+    return False
 
 
 def region_index(home: Path) -> dict[str, dict]:
@@ -153,6 +168,7 @@ def main() -> None:
     p.add_argument("--bolge")
     p.add_argument("--imzasiz", action="store_true")
     p.add_argument("--liste")
+    p.add_argument("--eksik", action="store_true")
     a = p.parse_args()
 
     a.cikti.mkdir(parents=True, exist_ok=True)
@@ -168,7 +184,11 @@ def main() -> None:
 
     parts = sections(index)
     if a.liste:
-        print(json.dumps([w.lstrip("!") for w in parts[a.liste]]))
+        ids = [w.lstrip("!") for w in parts[a.liste]]
+        if a.eksik:
+            with cf.ThreadPoolExecutor(6) as pool:
+                ids = [w for w, done in zip(ids, pool.map(published, ids)) if not done]
+        print(json.dumps(ids))
         return
     if a.bolge:
         if a.bolge not in index:

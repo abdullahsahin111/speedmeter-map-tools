@@ -26,11 +26,12 @@ jobs:
           REGION: ${{ inputs.region }}
         run: |
           case "$REGION" in
-            turkiye|avrupa|abd|asya) echo "regions=$(python3 sirali_uret.py --cikti "$RUNNER_TEMP/m" --liste "$REGION")" >> "$GITHUB_OUTPUT" ;;
+            turkiye|avrupa|abd|asya) echo "regions=$(python3 sirali_uret.py --cikti "$RUNNER_TEMP/m" --liste "$REGION" --eksik)" >> "$GITHUB_OUTPUT" ;;
             *) echo "regions=$(python3 -c 'import json,os;print(json.dumps([os.environ["REGION"]]))')" >> "$GITHUB_OUTPUT" ;;
           esac
   build:
     needs: list
+    if: needs.list.outputs.regions != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
