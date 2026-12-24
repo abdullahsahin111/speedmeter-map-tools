@@ -35,7 +35,7 @@ PUBLIC = "https://map.iyicode.com/v2"
 DISK_FACTOR = 8
 DISK_KEEP = 8_000_000_000
 RAM_MIN = 2_000_000_000
-COUNTRY = {"britain-and-ireland": "GB", "kosovo": "XK"}
+COUNTRY = {"britain-and-ireland": "GB", "kosovo": "XK", "comores": "KM", "guadeloupe": "GP", "martinique": "MQ", "mayotte": "YT", "reunion": "RE"}
 AGENT = {"User-Agent": "map-piece-builder/1.0"}
 
 

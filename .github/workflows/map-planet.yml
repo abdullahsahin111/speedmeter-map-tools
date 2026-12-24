@@ -8,7 +8,7 @@ on:
       section:
         description: Section cut from the planet file
         type: choice
-        options: [none, abd, asya]
+        options: [none, abd, asya, amerika, afrika, okyanusya]
         default: none
       extra:
         description: Extra regions cut directly from the planet file, comma separated (at most 3)

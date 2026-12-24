@@ -1,6 +1,6 @@
 """OpenStreetMap'in resmî dünya dosyasından bölge kaynaklarını (.osm.pbf) keser. Geofabrik'e istek göndermez.
 
-Dünya dosyası (~96 GB) diske inmez, akış hâlinde okunur. ABD ve Asya önce tek parça kesilir, eyalet ve ülkeler ondan
+Dünya dosyası (~96 GB) diske inmez, akış hâlinde okunur. Bölüm önce tek parça kesilir, eyalet ve ülkeler ondan
 ayrılır; --ek ile verilen bölgeler doğrudan dünya dosyasından kesilir. Sınırlar bolgeler.json dosyasındadır.
 
   python kaynak_kes.py --bolum abd --ek albania,denmark --cikti kesit --gozler 12
@@ -20,7 +20,7 @@ from pathlib import Path
 import sirali_uret as sira
 
 PLANET = "https://planet.openstreetmap.org/pbf/planet-latest.osm.pbf"
-PARENT = {"abd": "us", "asya": "asia"}
+PARENT = {"abd": "us", "asya": "asia", "amerika": "_amerika", "afrika": "_afrika", "okyanusya": "_okyanusya"}
 # osmium "smart" kesimde bölge başına 2-4 GB bellek ister; üretim makinesinde 16 GB var
 AT_ONCE = 4
 
