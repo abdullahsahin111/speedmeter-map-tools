@@ -102,7 +102,10 @@ def main() -> None:
         f = done / f"{w.replace('/', '-')}-latest.osm.pbf"
         n = f.stat().st_size
         if n < 5000:
-            sys.exit(f"HATA: {w} boş kesildi ({n} bayt)")
+            # Bir bölge yüzünden saatler süren kesim boşa gitmesin: o bölge atlanır, iş sayfasında hata olarak görünür
+            print(f"::error::{w} boş kesildi ({n} bayt), atlandı", flush=True)
+            f.unlink()
+            continue
         g = load.index(min(load))
         load[g] += n
         (a.cikti / str(g)).mkdir(exist_ok=True)
