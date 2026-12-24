@@ -10,7 +10,7 @@ yoksa yalnızca üretir, yüklemez ve üretilen parçaları silmez.
   --bolge us/texas : sıraya bakmadan yalnızca bu bölge
   --imzasiz : kataloğa dokunmadan yalnızca parçaları yükler. İmza anahtarı olmayan üretim sunucusu içindir; katalog
               sonra anahtarın bulunduğu bilgisayarda group.json dosyalarından imzalanır.
-  --liste avrupa : bölümün bölgelerini JSON olarak yazar; --eksik ile son 8 günde R2'ye yüklenmiş olanlar atlanır
+  --liste avrupa : bölümün bölgelerini JSON olarak yazar; --eksik ile son 14 günde R2'ye yüklenmiş olanlar atlanır
 """
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 INDEX = "https://download.geofabrik.de/index-v1.json"
+REGIONS = HERE / "bolgeler.json"      # sira.txt bölgelerinin sınırları; kaynak_kes.py kullanır
 PUBLIC = "https://map.iyicode.com/v2"
 # Ölçü: Türkiye'de ara dosyalar kaynağın 6 katını geçti
 DISK_FACTOR = 8
@@ -69,7 +70,7 @@ def fetch(url: str) -> bytes:
 
 def published(rid: str) -> bool:
     """Bölge son günlerde yüklenmiş mi. group.json en son konduğu için varlığı yüklemenin bittiğini gösterir."""
-    for back in range(8):
+    for back in range(14):
         day = time.strftime("%Y%m%d", time.gmtime(time.time() - back * 86400))
         url = f"{PUBLIC}/{rid.replace('/', '-')}/{day}/group.json"
         try:
@@ -81,8 +82,8 @@ def published(rid: str) -> bool:
 
 
 def region_index(home: Path) -> dict[str, dict]:
-    f = home / "geofabrik.json"
-    if not f.exists() or time.time() - f.stat().st_mtime > 7 * 86400:
+    f = REGIONS if os.environ.get("KAYNAK") else home / "geofabrik.json"
+    if f != REGIONS and (not f.exists() or time.time() - f.stat().st_mtime > 7 * 86400):
         f.write_bytes(fetch(INDEX))
     return {x["properties"]["id"]: x["properties"] for x in json.loads(f.read_text(encoding="utf-8"))["features"]}
 
@@ -90,6 +91,8 @@ def region_index(home: Path) -> dict[str, dict]:
 def sizes_of(home: Path, urls: dict[str, str]) -> dict[str, int]:
     """Kaynak boyutları. Sunucuyu yormamak için teker teker, aralıklı sorulur ve bir hafta saklanır."""
     f = home / "boyutlar.json"
+    if os.environ.get("KAYNAK"):    # kaynak önceden kesilip konmuştur
+        return {k: (home / "kaynak" / f"{k.replace('/', '-')}-latest.osm.pbf").stat().st_size for k in urls}
     known = json.loads(f.read_text()) if f.exists() and time.time() - f.stat().st_mtime < 7 * 86400 else {}
     for rid, url in urls.items():
         if rid in known:
@@ -243,7 +246,7 @@ def main() -> None:
                 source.mkdir(exist_ok=True)
                 download(url, pbf, a.hiz)
             step(HERE / "parca_uret.py", "--pbf", pbf, "--grup", group_file(a.cikti, rid, index[rid]), "--deniz", source / "water-polygons-split-4326.zip",
-                 "--cikti", a.cikti, "--planetiler", a.planetiler, "--java", a.java, "--kaynak", url.replace("-latest.osm.pbf", ".html"), "--ara-sil")
+                 "--cikti", a.cikti, "--planetiler", a.planetiler, "--java", a.java, "--kaynak", os.environ.get("KAYNAK") or url.replace("-latest.osm.pbf", ".html"), "--ara-sil")
             pbf.unlink()
             s["uretildi"] = time.strftime("%Y-%m-%d")
             save()

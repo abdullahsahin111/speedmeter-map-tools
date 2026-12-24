@@ -1,0 +1,115 @@
+# Haritaları OpenStreetMap'in resmî dünya dosyasından üretir: bir iş dünyayı akış hâlinde okuyup bölgelere ayırır,
+# diğerleri bölgeleri tek tek üretip R2'ye koyar. Geofabrik'e istek gitmez. Yalnızca elle başlatılır.
+# Gizli değerler map-pieces.yml ile aynıdır; katalog imza anahtarı burada YOKTUR.
+name: map-planet
+on:
+  workflow_dispatch:
+    inputs:
+      section:
+        description: Section cut from the planet file
+        type: choice
+        options: [none, abd, asya]
+        default: none
+      extra:
+        description: Extra regions cut directly from the planet file, comma separated (at most 3)
+        default: ""
+      selftest:
+        description: Only test the cutting step with a tiny generated file
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: map-pieces
+env:
+  PLANETILER: https://github.com/onthegomap/planetiler/releases/download/v0.11.2/planetiler.jar
+jobs:
+  cut:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      list: ${{ steps.cut.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq osmium-tool
+          osmium --version | head -2
+          pip install --only-binary :all: osmium==4.4.0
+      - name: Self-test
+        run: python -u kaynak_kes_deneme.py
+      - name: Free disk space
+        if: ${{ !inputs.selftest }}
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup && df -h / && free -g
+      - name: Cut
+        id: cut
+        if: ${{ !inputs.selftest }}
+        env:
+          SECTION: ${{ inputs.section }}
+          EXTRA: ${{ inputs.extra }}
+        run: |
+          [ "$SECTION" = none ] && SECTION=""
+          python -u kaynak_kes.py --bolum "$SECTION" --ek "$EXTRA" --cikti cut --gozler 12
+          echo "list=$(cat cut/liste.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v5
+        with: { name: source-0, path: cut/0, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-1, path: cut/1, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-2, path: cut/2, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-3, path: cut/3, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-4, path: cut/4, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-5, path: cut/5, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-6, path: cut/6, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-7, path: cut/7, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-8, path: cut/8, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-9, path: cut/9, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-10, path: cut/10, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: source-11, path: cut/11, retention-days: 2, compression-level: 0, if-no-files-found: ignore }
+  build:
+    needs: cut
+    if: needs.cut.outputs.list != '' && needs.cut.outputs.list != '[]'
+    name: build (${{ matrix.region }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include: ${{ fromJson(needs.cut.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "25" }
+      - name: Python packages
+        run: |
+          pip install --only-binary :all: -r gereksinimler.txt
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup && df -h /
+      - name: Download tools
+        run: |
+          mkdir -p work/kaynak
+          curl -fsSL --retry 5 -o planetiler.jar "$PLANETILER"
+          curl -fsSL --retry 5 -o work/kaynak/water-polygons-split-4326.zip https://osmdata.openstreetmap.de/download/water-polygons-split-4326.zip
+      - uses: actions/download-artifact@v5
+        with: { name: "source-${{ matrix.slot }}", path: work/kaynak }
+      - name: Build and upload
+        env:
+          REGION: ${{ matrix.region }}
+          KAYNAK: ${{ matrix.source }}
+          R2_HESAP: ${{ secrets.R2_ACCOUNT }}
+          R2_KIMLIK: ${{ secrets.R2_KEY_ID }}
+          R2_GIZLI: ${{ secrets.R2_SECRET }}
+        run: python -u sirali_uret.py --cikti work --planetiler planetiler.jar --hiz 30M --imzasiz --bolge "$REGION"
