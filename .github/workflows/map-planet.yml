@@ -19,7 +19,8 @@ on:
         default: false
 permissions:
   contents: read
-concurrency: map-pieces
+# Bölümler birbirinden bağımsızdır, aynı anda üretilebilir; aynı bölüm iki kez birden çalışmaz
+concurrency: map-planet-${{ inputs.section }}
 env:
   PLANETILER: https://github.com/onthegomap/planetiler/releases/download/v0.11.2/planetiler.jar
 jobs:
