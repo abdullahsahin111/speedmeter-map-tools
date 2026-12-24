@@ -61,6 +61,7 @@ def main() -> None:
     if bad := [w for w in extra if w not in shape]:
         sys.exit(f"bolgeler.json içinde olmayan bölge: {bad}")
     inner = [w for w in inner if not sira.published(w)]
+    a.cikti = a.cikti.resolve()
     a.cikti.mkdir(parents=True, exist_ok=True)
     if not inner and not extra:
         (a.cikti / "liste.json").write_text("[]")
@@ -70,10 +71,14 @@ def main() -> None:
     if src.startswith("http"):
         with urllib.request.urlopen(urllib.request.Request(src, method="HEAD", headers=sira.AGENT), timeout=60) as r:
             src = r.url     # yönlendirmenin sonu: tarihli dosya; bütün okumalar aynı dosyadan olur
-        tool = (a.cikti / "arac").resolve()
+        tool = a.cikti / "arac"
         tool.mkdir(exist_ok=True)
         (tool / "curl").write_text(f'#!/bin/sh\nexec "{sys.executable}" "{sira.HERE / "akis.py"}" "$@"\n')
         (tool / "curl").chmod(0o755)
+        # osmium ilerleme çubuğu için dosya boyutunu diskte arar: adresle aynı adda boş bir yer tutucu yeter
+        os.chdir(tool)
+        Path(src).parent.mkdir(parents=True, exist_ok=True)
+        Path(src).touch()
         os.environ["PATH"] = f"{tool}{os.pathsep}{os.environ['PATH']}"
     stamp = osmium("fileinfo", "-g", "header.option.osmosis_replication_timestamp", src, capture_output=True, text=True).stdout.strip()
     try:
